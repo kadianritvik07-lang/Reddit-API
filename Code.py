@@ -49,7 +49,14 @@ async def run_apify_actor(input_data: dict):
 async def root():
     return {
         "status": "Reddit Data API is running",
-        "endpoints": ["/subreddit/{subreddit}", "/search", "/post/comments"]
+        "endpoints": [
+            "/subreddit/{subreddit}",
+            "/search",
+            "/post/comments",
+            "/user/{username}",
+            "/user/{username}/posts",
+            "/subreddit/{subreddit}/info"
+        ]
     }
 
 
@@ -65,13 +72,13 @@ async def get_subreddit_posts(
         limit = 100
 
     input_data = {
-        "startUrls": [{"url": f"https://www.reddit.com/r/{subreddit}/"}],
+        "startUrls": [{"url": f"https://www.reddit.com/r/{subreddit}/{sort}/"}],
         "sort": sort,
         "maxItems": limit,
         "skipCommunity": True
     }
     results = await run_apify_actor(input_data)
-    return {"subreddit": subreddit, "posts": results, "count": len(results)}
+    return {"subreddit": subreddit, "sort": sort, "posts": results, "count": len(results)}
 
 
 @app.get("/search")
@@ -92,7 +99,7 @@ async def search_reddit(
         "maxItems": limit
     }
     results = await run_apify_actor(input_data)
-    return {"query": q, "results": results, "count": len(results)}
+    return {"query": q, "sort": sort, "results": results, "count": len(results)}
 
 
 @app.get("/post/comments")
@@ -112,3 +119,72 @@ async def get_post_comments(
     }
     results = await run_apify_actor(input_data)
     return {"url": url, "comments": results, "count": len(results)}
+
+
+@app.get("/user/{username}")
+async def get_user_profile(
+    username: str,
+    x_rapidapi_key: str = Header(None)
+):
+    """Get a Reddit user's profile information"""
+    input_data = {
+        "startUrls": [{"url": f"https://www.reddit.com/user/{username}/"}],
+        "maxItems": 1,
+        "skipCommunity": True
+    }
+    results = await run_apify_actor(input_data)
+    return {"username": username, "profile": results}
+
+
+@app.get("/user/{username}/posts")
+async def get_user_posts(
+    username: str,
+    limit: int = 25,
+    x_rapidapi_key: str = Header(None)
+):
+    """Get posts submitted by a specific Reddit user"""
+    if limit > 100:
+        limit = 100
+
+    input_data = {
+        "startUrls": [{"url": f"https://www.reddit.com/user/{username}/submitted/"}],
+        "maxItems": limit,
+        "skipCommunity": True
+    }
+    results = await run_apify_actor(input_data)
+    return {"username": username, "posts": results, "count": len(results)}
+
+
+@app.get("/subreddit/{subreddit}/info")
+async def get_subreddit_info(
+    subreddit: str,
+    x_rapidapi_key: str = Header(None)
+):
+    """Get information about a subreddit including subscriber count and description"""
+    input_data = {
+        "startUrls": [{"url": f"https://www.reddit.com/r/{subreddit}/"}],
+        "maxItems": 1,
+        "skipCommunity": False
+    }
+    results = await run_apify_actor(input_data)
+    return {"subreddit": subreddit, "info": results}
+
+
+@app.get("/subreddit/{subreddit}/top")
+async def get_top_posts(
+    subreddit: str,
+    time: str = "week",
+    limit: int = 25,
+    x_rapidapi_key: str = Header(None)
+):
+    """Get top posts from a subreddit filtered by time period (hour/day/week/month/year/all)"""
+    if limit > 100:
+        limit = 100
+
+    input_data = {
+        "startUrls": [{"url": f"https://www.reddit.com/r/{subreddit}/top/?t={time}"}],
+        "maxItems": limit,
+        "skipCommunity": True
+    }
+    results = await run_apify_actor(input_data)
+    return {"subreddit": subreddit, "time": time, "posts": results, "count": len(results)}
